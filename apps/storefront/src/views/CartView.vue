@@ -198,7 +198,10 @@ watch(() => cart.items.length, loadBundle)
         <h2 id="cart-sum" class="text-lg font-bold text-ink">주문 예정 금액</h2>
         <p class="mt-1 text-xs text-ink-muted">선택한 상품 {{ cart.selectedItems.length }}종 · {{ formatNumber(cart.selectedCount) }}개</p>
 
-        <OmAlert v-if="quoteError" tone="danger" class="mt-4">{{ quoteError }}</OmAlert>
+        <OmAlert v-if="quoteError" tone="danger" class="mt-4">
+          {{ quoteError }}
+          <template #actions><OmButton variant="outline" size="sm" :disabled="quoting" @click="runQuote">다시 계산</OmButton></template>
+        </OmAlert>
 
         <dl class="mt-4 space-y-2 text-sm" :class="{ 'opacity-60': quoting }" aria-live="polite">
           <div class="flex justify-between"><dt class="text-ink-muted">총 상품금액</dt><dd class="tabular-nums text-ink">{{ locale.formatPrice(summary.goods) }}</dd></div>

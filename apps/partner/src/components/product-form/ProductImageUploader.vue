@@ -3,11 +3,10 @@
 // the cover. Uploads raw FormData (never JSON-stringified).
 import { ref } from 'vue'
 import { API_BASE_URL, getPartnerAuthHeaders } from '../../config'
-import { userErrorMessage, useToast } from '@olmoa/ui'
+import { userErrorMessage } from '@olmoa/ui'
 
 export interface GalleryImage { image_url: string; alt_text?: string }
 const images = defineModel<GalleryImage[]>({ default: () => [] })
-const toastApi = useToast()
 const uploading = ref(false)
 const error = ref('')
 

@@ -162,7 +162,12 @@ async function handleSaveCredential() {
   }
 }
 
+const verifyingId = ref('');
 async function handleVerify(credId: string) {
+  if (verifyingId.value) return;
+  errorMsg.value = '';
+  successMsg.value = '';
+  verifyingId.value = credId;
   try {
     const res = await fetch(`${API_BASE}/api/v1/channels/credentials/${credId}/verify`, {
       method: 'POST',
@@ -170,10 +175,14 @@ async function handleVerify(credId: string) {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || '연결 검증 실패');
-    successMsg.value = data.message || '플랫폼 연결 검증이 완료되었습니다.';
+    // verified:false is an honest "not checked / rejected" answer, never shown as success.
+    if (data.verified) successMsg.value = data.message || '플랫폼 연결 검증이 완료되었습니다.';
+    else errorMsg.value = data.message || '연결을 검증하지 못했습니다.';
     loadData();
   } catch (err: any) {
     errorMsg.value = userErrorMessage(err, '검증 중 오류 발생');
+  } finally {
+    verifyingId.value = '';
   }
 }
 
@@ -310,8 +319,8 @@ const deployFeeType = ref('CHARGE');
 const deployFee = ref<number | null>(null);
 const deployThreshold = ref<number | null>(null);
 const isDeploying = ref(false);
-const hasCredentialFor = (platformName: string) =>
-  credentials.value.some((c) => c.platform_name === platformName);
+const credentialFor = (platformName: string) =>
+  credentials.value.find((c) => c.platform_name === platformName);
 
 async function openDispatchModal(orderId: string) {
   dispatchOrderId.value = orderId;
@@ -547,7 +556,15 @@ onMounted(() => {
             >
               <RotateCw class="h-4 w-4" aria-hidden="true" /> 주문 수집 실행
             </button>
-            <span v-if="hasCredentialFor(c.platform_name)" class="text-xs bg-success-soft text-success font-semibold px-2 py-1 rounded">API 키 등록됨</span>
+            <span v-if="credentialFor(c.platform_name)" class="flex items-center gap-2">
+              <span class="text-xs bg-success-soft text-success font-semibold px-2 py-1 rounded">API 키 등록됨</span>
+              <button
+                type="button"
+                class="text-xs font-bold text-primary hover:underline disabled:opacity-50 cursor-pointer"
+                :disabled="!!verifyingId"
+                @click="handleVerify(credentialFor(c.platform_name)!.id)"
+              >{{ verifyingId === credentialFor(c.platform_name)!.id ? '검증 중…' : '연결 검증' }}</button>
+            </span>
             <span v-else class="text-xs bg-surface-3 text-ink-muted font-semibold px-2 py-1 rounded">API 키 미등록</span>
           </div>
         </div>
@@ -757,7 +774,7 @@ onMounted(() => {
       <div class="bg-surface rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
         <div class="flex items-center justify-between border-b border-line-divider pb-2">
           <h3 class="font-bold text-ink">판매채널 API 계정 연동</h3>
-          <button @click="showCredModal = false" class="text-ink-subtle hover:text-ink cursor-pointer">
+          <button type="button" aria-label="닫기" @click="showCredModal = false" class="text-ink-subtle hover:text-ink cursor-pointer">
             <X class="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
@@ -813,7 +830,7 @@ onMounted(() => {
       <div class="bg-surface rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
         <div class="flex items-center justify-between border-b border-line-divider pb-2">
           <h3 class="font-bold text-ink">B2B 공급사 발주</h3>
-          <button @click="showDispatchModal = false" class="text-ink-subtle hover:text-ink cursor-pointer">
+          <button type="button" aria-label="닫기" @click="showDispatchModal = false" class="text-ink-subtle hover:text-ink cursor-pointer">
             <X class="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
@@ -841,7 +858,7 @@ onMounted(() => {
       <div class="bg-surface rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
         <div class="flex items-center justify-between border-b border-line-divider pb-2">
           <h3 class="font-bold text-ink">3PL 출고·송장 연동</h3>
-          <button @click="showFulfillModal = false" class="text-ink-subtle hover:text-ink cursor-pointer">
+          <button type="button" aria-label="닫기" @click="showFulfillModal = false" class="text-ink-subtle hover:text-ink cursor-pointer">
             <X class="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
@@ -869,7 +886,7 @@ onMounted(() => {
       <div class="bg-surface rounded-2xl p-6 max-w-lg w-full space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between border-b border-line-divider pb-2">
           <h3 class="font-bold text-ink">외부 채널 상품 배포 (다건 가능)</h3>
-          <button @click="showDeployModal = false" class="text-ink-subtle hover:text-ink cursor-pointer">
+          <button type="button" aria-label="닫기" @click="showDeployModal = false" class="text-ink-subtle hover:text-ink cursor-pointer">
             <X class="h-4 w-4" aria-hidden="true" />
           </button>
         </div>

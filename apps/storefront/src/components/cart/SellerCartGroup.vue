@@ -3,7 +3,7 @@
 // entry, lines with option change, and the goods+shipping=order footer.
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Minus, Plus, Store, Trash2, X } from 'lucide-vue-next'
+import { Minus, Plus, Store, X } from 'lucide-vue-next'
 import { OmCheckbox, OmIconButton, OmCommerceBadge, useToast, userErrorMessage, formatNumber } from '@olmoa/ui'
 import FreeShipGauge from './FreeShipGauge.vue'
 import QuickOptionSheet from '../QuickOptionSheet.vue'

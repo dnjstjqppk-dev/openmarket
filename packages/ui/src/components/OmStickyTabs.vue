@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Sticky tab bar pinned under the header; the visible section drives the active tab.
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, watch } from 'vue'
 
 export interface StickyTab { id: string; label: string; count?: number | null }
 const props = withDefaults(defineProps<{ tabs: StickyTab[]; offsetTop?: string }>(), { offsetTop: '64px' })

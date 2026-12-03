@@ -6,7 +6,7 @@
 // restores the exact list and scroll position.
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
-import { userErrorMessage, OmSkeleton, OmEmptyState, OmErrorState, OmSelect, OmFilterPanel, OmFilterChips, OmViewToggle, OmBreadcrumb, OmPrice, OmRating, OmButton, formatNumber, applyRouteHead, injectJsonLd, canonicalOf } from '@olmoa/ui'
+import { userErrorMessage, OmSkeleton, OmEmptyState, OmErrorState, OmSelect, OmFilterPanel, OmFilterChips, OmViewToggle, OmBreadcrumb, OmPrice, OmButton, formatNumber, applyRouteHead, injectJsonLd, canonicalOf } from '@olmoa/ui'
 import ProductCard from '../ProductCard.vue'
 import { useCatalogStore } from '../../stores/catalog'
 import { API_BASE_URL } from '../../config'

@@ -6,7 +6,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { API_BASE_URL, authHeader } from '../config'
-import { userErrorMessage, OmButton, OmEmptyState, OmStatusTabs, OmFaq } from '@olmoa/ui'
+import { userErrorMessage, OmButton, OmEmptyState, OmErrorState, OmSkeleton, OmStatusTabs, OmFaq } from '@olmoa/ui'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -22,6 +22,9 @@ const subject = ref('')
 const message = ref('')
 const submitMsg = ref('')
 const loadError = ref<string | null>(null)
+const faqLoading = ref(true)
+const faqError = ref<string | null>(null)
+let faqSeq = 0
 const submitting = ref(false)
 
 // 5-5: PRICE_MATCH retired — legacy rows render as 기타 here; the admin
@@ -43,6 +46,9 @@ const faqTabs = computed(() => [
 ])
 
 const loadFaq = async () => {
+  const seq = ++faqSeq
+  faqLoading.value = true
+  faqError.value = null
   try {
     const params = new URLSearchParams()
     if (faqTab.value) params.set('category', faqTab.value)
@@ -50,10 +56,13 @@ const loadFaq = async () => {
     const fRes = await fetch(`${API_BASE_URL}/api/v1/support/faq?${params.toString()}`)
     const fJson = await fRes.json().catch(() => null)
     if (!fRes.ok || !fJson?.success) throw new Error(fJson?.error || 'FAQ를 불러오지 못했습니다')
+    if (seq !== faqSeq) return // a newer tab/search answer owns the list
     faqs.value = fJson.data || []
     if (Array.isArray(fJson.categories) && fJson.categories.length) faqCategories.value = fJson.categories
   } catch (e: any) {
-    loadError.value = userErrorMessage(e, '고객센터 정보를 불러오지 못했습니다')
+    if (seq === faqSeq) faqError.value = userErrorMessage(e, '자주 묻는 질문을 불러오지 못했습니다')
+  } finally {
+    if (seq === faqSeq) faqLoading.value = false
   }
 }
 
@@ -62,31 +71,29 @@ const onFaqQuery = () => {
   faqTimer = setTimeout(() => void loadFaq(), 300)
 }
 
-const loadSupport = async () => {
-  const cid = auth.user?.id || ''
+const loadInquiries = async () => {
   loadError.value = null
-  await loadFaq()
   if (!(await auth.ensureSession())) return
   try {
-    const iRes = await fetch(`${API_BASE_URL}/api/v1/support/inquiries?customer_id=${encodeURIComponent(cid)}`, { headers: { ...authHeader() } })
+    // The server reads the customer from the session; no id travels in the URL.
+    const iRes = await fetch(`${API_BASE_URL}/api/v1/support/inquiries`, { headers: { ...authHeader() } })
     const iJson = await iRes.json().catch(() => null)
     if (!iRes.ok || !iJson?.success) throw new Error(iJson?.error || '문의 내역을 불러오지 못했습니다')
     inquiries.value = iJson.data || []
   } catch (e: any) {
-    loadError.value = userErrorMessage(e, '고객센터 정보를 불러오지 못했습니다')
+    loadError.value = userErrorMessage(e, '문의 내역을 불러오지 못했습니다')
   }
 }
+const loadSupport = () => Promise.all([loadFaq(), loadInquiries()])
 
 const submitInquiry = async () => {
   if (!subject.value.trim() || !message.value.trim() || submitting.value) return
   submitting.value = true
   try {
-    const cid = auth.user?.id || ''
     const res = await fetch(`${API_BASE_URL}/api/v1/support/inquiries`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeader() },
       body: JSON.stringify({
-        customer_id: cid,
         category: category.value,
         subject: subject.value.trim(),
         message: message.value.trim()
@@ -97,7 +104,7 @@ const submitInquiry = async () => {
       subject.value = ''
       message.value = ''
       submitMsg.value = `1:1 문의가 접수되었습니다(${json.data.id}). 답변이 달리면 이곳에 표시됩니다.`
-      await loadSupport()
+      await loadInquiries()
     } else {
       submitMsg.value = `${json?.error || '문의 등록에 실패했습니다. 잠시 후 다시 시도해 주세요.'}`
     }
@@ -129,7 +136,9 @@ onMounted(loadSupport)
           @input="onFaqQuery"
         />
       </div>
-      <OmFaq v-if="faqs.length" :items="faqs" :html="true" heading="자주 묻는 질문" />
+      <OmSkeleton v-if="faqLoading && !faqs.length" :lines="4" />
+      <OmErrorState v-else-if="faqError" :message="faqError" @retry="loadFaq" />
+      <OmFaq v-else-if="faqs.length" :items="faqs" :html="true" heading="자주 묻는 질문" />
       <OmEmptyState v-else title="조건에 맞는 질문이 없습니다" description="분류나 검색어를 바꿔 보세요." compact />
     </section>
 
@@ -171,7 +180,7 @@ onMounted(loadSupport)
         <div v-if="loadError" class="rounded-xl border border-danger bg-danger-soft p-4 text-center text-xs text-danger">
           <p class="font-bold">문제가 발생했습니다. 잠시 후 다시 시도해주세요.</p>
           <p class="mt-1">{{ loadError }}</p>
-          <button type="button" class="mx-auto mt-2 block rounded-full bg-secondary px-4 py-1.5 font-bold text-secondary-on hover:bg-secondary-hover" @click="loadSupport">다시 시도</button>
+          <button type="button" class="mx-auto mt-2 block rounded-full bg-secondary px-4 py-1.5 font-bold text-secondary-on hover:bg-secondary-hover" @click="loadInquiries">다시 시도</button>
         </div>
         <OmEmptyState
           v-else-if="inquiries.length === 0"

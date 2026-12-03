@@ -5,7 +5,7 @@ import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { useLocaleStore } from '../stores/locale'
 import { API_BASE_URL, authHeader, newIdempotencyKey } from '../config'
 import { paymentStatusLabel, subOrderStatusLabel, paymentStatusTone, subOrderStatusTone } from '../utils/orderStatus'
-import { userErrorMessage, OmBadge, OmSkeleton, useConfirm, loadTossSdk } from '@olmoa/ui'
+import { userErrorMessage, OmBadge, OmButton, OmEmptyState, OmErrorState, OmImage, OmSkeleton, useConfirm, loadTossSdk } from '@olmoa/ui'
 
 const { confirm: askConfirm } = useConfirm()
 import { validateKrMobile, validateBrnDigits } from '../utils/phone'
@@ -17,6 +17,8 @@ const order = ref<any>(null)
 const claims = ref<any[]>([])
 const loading = ref(true)
 const statusBanner = ref('')
+/** Load failure: 'missing' (404 / not yours) or the server's message. */
+const loadError = ref<{ missing: boolean; message: string } | null>(null)
 const bannerTone = ref<'ok' | 'warn'>('ok')
 const copyToast = ref('')
 const busy = ref(false)
@@ -211,15 +213,18 @@ const copyTracking = (num: string) => {
 
 const loadOrderDetail = async () => {
   loading.value = true
+  loadError.value = null
   try {
     const res = await fetch(`${API_BASE_URL}/api/v1/orders/${route.params.id}`, { headers: { ...authHeader() } })
-    const json = await res.json()
-    if (json.success) {
+    const json = await res.json().catch(() => ({}))
+    if (res.ok && json.success) {
       order.value = json.data
       claims.value = json.data.claims || []
     } else {
-      say(json.error || '주문을 불러오지 못했습니다.', 'warn')
+      loadError.value = { missing: res.status === 404, message: json.error || '주문을 불러오지 못했습니다.' }
     }
+  } catch (e: any) {
+    loadError.value = { missing: false, message: userErrorMessage(e, '주문을 불러오지 못했습니다. 네트워크 연결을 확인해 주세요.') }
   } finally {
     loading.value = false
   }
@@ -404,12 +409,12 @@ onMounted(loadOrderDetail)
       <ArrowLeft class="h-4 w-4" aria-hidden="true" />전체 주문 내역으로 돌아가기
     </RouterLink>
 
-    <div v-if="statusBanner" class="p-4 rounded-xl bg-success-soft border border-success text-xs font-bold text-success flex items-center justify-between">
-      <span>{{ statusBanner }}</span>
-      <button @click="statusBanner = ''" class="text-success/70 hover:text-success">✕</button>
-    </div>
-
     <div v-if="loading" class="bg-surface rounded-2xl p-8"><OmSkeleton variant="rect" height="h-64" /></div>
+
+    <OmEmptyState v-else-if="loadError?.missing" title="주문을 찾을 수 없습니다" description="주문번호를 다시 확인하거나 주문 내역에서 찾아 주세요.">
+      <OmButton to="/orders" variant="outline" size="sm">주문 내역 보기</OmButton>
+    </OmEmptyState>
+    <OmErrorState v-else-if="loadError" :message="loadError.message" @retry="loadOrderDetail" />
 
     <div v-else-if="order" class="space-y-6">
       <!-- Order header -->
@@ -625,12 +630,11 @@ onMounted(loadOrderDetail)
             class="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
           >
             <div class="flex items-center gap-4">
-              <img
+              <OmImage
                 v-if="item.thumbnail_url"
                 :src="item.thumbnail_url"
-                class="w-16 h-16 rounded-xl object-cover bg-surface-3 shrink-0 border border-line-divider"
-                loading="lazy"
-                decoding="async"
+                :alt="item.title || ''"
+                class="w-16 h-16 rounded-xl shrink-0 border border-line-divider"
               />
               <div v-else class="w-16 h-16 rounded-xl bg-primary-soft border border-primary/30 flex items-center justify-center text-primary shrink-0">
                 <ShoppingBag class="h-5 w-5" aria-hidden="true" />

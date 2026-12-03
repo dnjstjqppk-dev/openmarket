@@ -4,7 +4,7 @@ import { ref, onMounted, computed } from 'vue';
 import { API_BASE, getPartnerHeaders } from '../config';
 import { stripToSafeHtml } from '../utils/stripHtml';
 import { GTIN_EXEMPT_OPTIONS, isValidGtin } from '../utils/gtin';
-import { userErrorMessage } from '@olmoa/ui';
+import { OmImage, userErrorMessage } from '@olmoa/ui';
 
 // Quick-fill presets are a development aid and hidden in production builds.
 const isDev = (import.meta as any).env?.DEV === true;
@@ -690,21 +690,22 @@ onMounted(() => {
           <!-- Thumbnail & Images Gallery -->
           <div class="space-y-3">
             <div class="aspect-square bg-surface-2 rounded-xl overflow-hidden border border-line relative group">
-              <img
+              <OmImage
                 :src="result.product.thumbnail_url"
-                alt="Thumbnail"
-                class="w-full h-full object-cover"
+                :alt="`${result.product.title || '가져온 상품'} 대표 이미지`"
+                ratio="h-full w-full"
               />
               <span class="absolute top-2 left-2 bg-overlay/60 text-white text-[10px] font-bold px-2 py-0.5 rounded">
                 메인 대표 썸네일
               </span>
             </div>
             <div v-if="result.product.images?.length > 1" class="flex gap-2 overflow-x-auto pb-1">
-              <img
+              <OmImage
                 v-for="(img, idx) in result.product.images.slice(0, 5)"
                 :key="idx"
                 :src="img"
-                class="w-14 h-14 object-cover rounded-lg border border-line flex-shrink-0"
+                :alt="`추가 이미지 ${Number(idx) + 1}`"
+                class="w-14 h-14 rounded-lg border border-line flex-shrink-0"
               />
             </div>
           </div>
@@ -791,9 +792,9 @@ onMounted(() => {
 
             <!-- Description Preview -->
             <div class="space-y-1">
-              <label class="block text-xs font-bold text-ink-muted">상세 설명 요약 (XSS 소독 완료)</label>
+              <label class="block text-xs font-bold text-ink-muted">상세 설명 미리보기 <span class="font-normal">(스크립트 등 위험 요소는 자동 제거됨)</span></label>
               <div
-                class="p-3 bg-surface-2 rounded-lg border border-line text-xs text-ink-muted max-h-32 overflow-y-auto leading-relaxed prose prose-sm"
+                class="p-3 bg-surface-2 rounded-lg border border-line text-xs text-ink-muted max-h-32 overflow-y-auto leading-relaxed break-words [&_img]:max-w-full"
                 v-html="safeDescriptionHtml"
               ></div>
             </div>

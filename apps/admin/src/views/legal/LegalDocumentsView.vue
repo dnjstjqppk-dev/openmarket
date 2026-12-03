@@ -109,7 +109,6 @@ const ofKind = computed(() => docs.value.filter((d) => d.kind === kind.value))
 const upcoming = computed(() =>
   docs.value.filter((d) => d.status === 'UPCOMING').sort((a, b) => (a.effective_date < b.effective_date ? -1 : 1))
 )
-const draftSections = computed(() => parsePreview(regBody.value))
 const previewSections = computed(() => (previewDoc.value ? parsePreview(previewDoc.value.body) : []))
 
 const statusLabel = (d: LegalDoc) =>

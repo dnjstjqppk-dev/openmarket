@@ -2,7 +2,7 @@
 // 계정 보안 (O11): 내 2단계 인증 설정 + (최고관리자) 운영자 계정·권한 관리.
 import { ref, reactive, computed, onMounted } from 'vue'
 import { adminApi, setAdminRole, ADMIN_ROLE_LABEL } from '../config'
-import { userErrorMessage, useConfirm } from '@olmoa/ui'
+import { userErrorMessage, useConfirm, OmSkeleton } from '@olmoa/ui'
 
 const { confirm: askConfirm } = useConfirm()
 
@@ -12,6 +12,7 @@ const code = ref('')
 const recovery = ref<string[]>([])
 const msg = ref('')
 const err = ref('')
+const loading = ref(true)
 const operators = ref<any[]>([])
 const form = reactive({ email: '', full_name: '', admin_role: 'CS', password: '' })
 const isSuper = computed(() => me.value?.admin?.role === 'SUPER_ADMIN')
@@ -20,6 +21,7 @@ const groupedSecret = computed(() => (setup.value?.secret || '').replace(/(.{4})
 
 async function load() {
   err.value = ''
+  loading.value = true
   try {
     const r = await adminApi('/api/v1/auth/me')
     if (!r.ok) throw new Error(r.data.error || '계정 정보를 불러오지 못했습니다.')
@@ -32,6 +34,8 @@ async function load() {
     }
   } catch (e: any) {
     err.value = userErrorMessage(e, '계정 정보를 불러오지 못했습니다.')
+  } finally {
+    loading.value = false
   }
 }
 
@@ -79,7 +83,11 @@ onMounted(load)
 <template>
   <div class="max-w-4xl mx-auto px-4 py-6 space-y-5 text-xs">
     <h1 class="text-xl font-bold text-ink">계정 보안</h1>
-    <p v-if="err" role="alert" class="p-3 rounded-lg bg-danger-soft text-danger font-bold">{{ err }}</p>
+    <p v-if="err" role="alert" class="p-3 rounded-lg bg-danger-soft text-danger font-bold">
+      {{ err }}
+      <button v-if="!me && !loading" type="button" class="ml-2 underline" @click="load">다시 시도</button>
+    </p>
+    <OmSkeleton v-if="loading && !me" :lines="3" />
     <p v-if="msg" role="status" class="p-3 rounded-lg bg-primary-soft text-primary-soft-ink font-bold">{{ msg }}</p>
 
     <section v-if="me" class="bg-surface rounded-xl border border-line p-4 space-y-3" data-testid="mfa-section">

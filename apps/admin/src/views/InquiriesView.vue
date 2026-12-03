@@ -4,7 +4,7 @@
 // POST /api/v1/admin/inquiries/:id/reply.
 import { ref, onMounted } from 'vue'
 import { adminApi } from '../config'
-import { userErrorMessage, OmEmptyState, OmSkeleton, useConfirm } from '@olmoa/ui'
+import { userErrorMessage, OmEmptyState, useConfirm } from '@olmoa/ui'
 
 const { confirm: askConfirm } = useConfirm()
 const U = '문제가 발생했습니다. 잠시 후 다시 시도해주세요.'

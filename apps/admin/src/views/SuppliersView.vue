@@ -18,6 +18,9 @@ const newMap = ref<any>({ fulfillment_mode: 'DROP_SHIP', resale_authorized: fals
 
 // M2C Reverse Bidding Admin State
 const campaigns = ref<any[]>([])
+/** Lists still on their first load: their empty rows would be a false "none" until the answer arrives. */
+const pending = ref(new Set(['pos', 'suppliers', 'campaigns']))
+const settle = (k: string) => { pending.value.delete(k); pending.value = new Set(pending.value) }
 const activeCampaignId = ref('')
 const campaignBids = ref<any[]>([])
 const showNewCampaignModal = ref(false)
@@ -30,7 +33,7 @@ async function loadCampaigns() {
     if (!r.ok) msg.value = r.data.error || '캠페인 목록을 불러오지 못했습니다.'
   } catch (e: any) {
     msg.value = userErrorMessage(e, '캠페인 목록을 불러오지 못했습니다.')
-  }
+  } finally { settle('campaigns') }
 }
 
 async function createCampaign() {
@@ -84,14 +87,14 @@ async function loadPos() {
     const r = await adminApi(`/api/v1/admin/purchase-orders${poFilter.value ? `?status=${poFilter.value}` : ''}`)
     pos.value = r.ok ? (r.data.data || []) : []
     if (!r.ok) msg.value = r.data.error || '발주 목록을 불러오지 못했습니다.'
-  } catch (e: any) { msg.value = userErrorMessage(e, '발주 목록을 불러오지 못했습니다.') }
+  } catch (e: any) { msg.value = userErrorMessage(e, '발주 목록을 불러오지 못했습니다.') } finally { settle('pos') }
 }
 async function loadSuppliers() {
   try {
     const r = await adminApi('/api/v1/admin/suppliers')
     suppliers.value = r.ok ? (r.data.data || []) : []
     if (!r.ok) msg.value = r.data.error || '공급사 목록을 불러오지 못했습니다.'
-  } catch (e: any) { msg.value = userErrorMessage(e, '공급사 목록을 불러오지 못했습니다.') }
+  } catch (e: any) { msg.value = userErrorMessage(e, '공급사 목록을 불러오지 못했습니다.') } finally { settle('suppliers') }
 }
 async function openSupplier(s: any) {
   selectedSupplier.value = s
@@ -185,7 +188,7 @@ onMounted(() => { loadPos(); loadSuppliers(); loadCampaigns() })
             <td class="p-2 text-center font-bold text-ink">{{ LABEL[po.status] }}<div v-if="po.failure_reason" class="text-danger font-normal">{{ po.failure_reason }}</div></td>
             <td class="p-2"><div class="flex flex-wrap gap-1"><button v-for="n in (NEXT[po.status] || [])" :key="n" class="px-2 py-1 rounded-lg border border-line text-ink hover:bg-surface-2" @click="movePo(po, n)">{{ LABEL[n] }}</button></div></td>
           </tr>
-          <tr v-if="!pos.length"><td colspan="8" class="p-6 text-center text-ink-subtle">발주서가 없습니다.</td></tr>
+          <tr v-if="!pos.length"><td colspan="8" class="p-6 text-center text-ink-subtle">{{ pending.has('pos') ? '발주 목록을 불러오는 중…' : '발주서가 없습니다.' }}</td></tr>
         </tbody>
       </table>
     </section>
@@ -197,6 +200,7 @@ onMounted(() => { loadPos(); loadSuppliers(); loadCampaigns() })
         <button v-for="s in suppliers" :key="s.id" class="w-full text-left p-3 rounded-lg border" :class="selectedSupplier?.id === s.id ? 'border-primary bg-primary-soft' : 'border-line'" @click="openSupplier(s)">
           <div class="font-bold text-ink">{{ s.name }}</div><div class="text-ink-muted">소싱 {{ s.active_mappings }} · 미결 발주 {{ s.open_pos }} · API {{ s.api_integration_status }}</div>
         </button>
+        <p v-if="!suppliers.length" class="py-4 text-center text-ink-subtle">{{ pending.has('suppliers') ? '공급사 목록을 불러오는 중…' : '등록된 공급사가 없습니다. 위 입력란에서 첫 공급사를 등록하세요.' }}</p>
       </div>
       <div v-if="selectedSupplier" class="bg-surface rounded-xl border border-line p-4 space-y-4 text-ink">
         <h2 class="font-bold text-sm">{{ selectedSupplier.name }} · SKU 소싱</h2>
@@ -254,7 +258,7 @@ onMounted(() => { loadPos(); loadSuppliers(); loadCampaigns() })
             <div class="text-[10px] text-primary font-bold">클릭하여 입찰 제안서 {{ c.bid_count || 0 }}건 조회</div>
           </div>
           <OmEmptyState
-            v-if="campaigns.length === 0"
+            v-if="campaigns.length === 0 && !pending.has('campaigns')"
             compact
             title="개설된 캠페인이 없습니다."
             description="상단 양식으로 첫 소싱 캠페인을 개설해 보세요."

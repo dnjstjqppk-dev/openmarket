@@ -4,11 +4,10 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { adminApi, won } from '../../config'
-import { userErrorMessage, useConfirm, useToast, formatNumber, OmEmptyState, OmModal, OmSkeleton } from '@olmoa/ui'
+import { userErrorMessage, useConfirm, formatNumber, OmEmptyState, OmModal, OmSkeleton } from '@olmoa/ui'
 
 const route = useRoute()
 const { confirm: askConfirm } = useConfirm()
-const toastApi = useToast()
 const U = '문제가 발생했습니다. 잠시 후 다시 시도해주세요.'
 const CYCLE_LABEL: Record<string, string> = { WEEKLY: '주간', BIWEEKLY: '격주', MONTHLY: '월간' }
 

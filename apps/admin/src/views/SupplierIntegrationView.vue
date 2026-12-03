@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowUpRight, Boxes, CircleCheck, CloudDownload, Globe, Key, LoaderCircle, Network, RotateCw, ShieldCheck, SlidersHorizontal, Store, ToggleRight, TriangleAlert, Truck, X } from 'lucide-vue-next'
 import { ref, computed, onMounted } from 'vue';
-import { adminApi, won, API_BASE_URL } from '../config';
+import { adminApi, API_BASE_URL } from '../config';
 import { userErrorMessage, useConfirm, useToast } from '@olmoa/ui'
 
 const { confirm: askConfirm } = useConfirm()
@@ -666,8 +666,12 @@ onMounted(() => {
 
               <!-- Live ON/OFF Switch -->
               <button
+                type="button"
+                role="switch"
+                :aria-checked="flag.is_enabled === 1"
+                :aria-label="`${flag.name} 사용`"
                 @click="toggleFlag(flag)"
-                class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
+                class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 :class="flag.is_enabled === 1 ? 'bg-success' : 'bg-surface-3'"
               >
                 <span
@@ -891,7 +895,7 @@ onMounted(() => {
             <Truck class="h-4 w-4 text-primary" aria-hidden="true" />
             <span>3PL 운송장 번호 등록 및 직출고</span>
           </h3>
-          <button @click="showDispatchModal = false" class="text-ink-subtle hover:text-ink">
+          <button type="button" aria-label="닫기" @click="showDispatchModal = false" class="text-ink-subtle hover:text-ink">
             <X class="h-4 w-4 text-lg" aria-hidden="true" />
           </button>
         </div>

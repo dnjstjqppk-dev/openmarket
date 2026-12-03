@@ -4,7 +4,6 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { useLocaleStore } from '../stores/locale'
 import { API_BASE_URL, authHeader } from '../config'
 import { userErrorMessage, useConfirm, useToast } from '@olmoa/ui'
 import MyLayout from './my/MyLayout.vue'
@@ -14,7 +13,6 @@ const toastApi = useToast()
 
 const router = useRouter()
 const auth = useAuthStore()
-const locale = useLocaleStore()
 
 const loading = ref(true)
 const savingProfile = ref(false)

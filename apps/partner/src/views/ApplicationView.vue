@@ -2,6 +2,7 @@
 // 입점 신청 현황 · 서류 제출 · 심사 요청 (O05). 서류는 비공개 저장소(kyb)에만 올라간다.
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { userErrorMessage, OmButton, OmSkeleton } from '@olmoa/ui'
 import { API_BASE_URL, getPartnerHeaders, setPartnerStatus, clearPartnerSession } from '../config'
 
 const router = useRouter()
@@ -9,6 +10,7 @@ const app = ref<any>(null)
 const error = ref('')
 const msg = ref('')
 const busy = ref('')
+const loading = ref(true)
 
 const DOC_LABEL: Record<string, string> = {
   BUSINESS_REGISTRATION: '사업자등록증', MAIL_ORDER_REGISTRATION: '통신판매업 신고증', BANK_ACCOUNT_COPY: '정산 계좌 통장 사본', OTHER: '기타 서류'
@@ -22,12 +24,19 @@ const latest = (t: string) => (app.value?.documents || []).find((d: any) => d.do
 
 async function load() {
   error.value = ''
-  const res = await fetch(`${API_BASE_URL}/api/v1/partner/application`, { headers: getPartnerHeaders() })
-  if (res.status === 401) { clearPartnerSession(); router.replace('/login?expired=1'); return }
-  const json = await res.json().catch(() => ({}))
-  if (!json.success) { error.value = json.error || '신청 정보를 불러오지 못했습니다.'; return }
-  app.value = json.data
-  setPartnerStatus(json.data.status)
+  loading.value = true
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/v1/partner/application`, { headers: getPartnerHeaders() })
+    if (res.status === 401) { clearPartnerSession(); router.replace('/login?expired=1'); return }
+    const json = await res.json().catch(() => ({}))
+    if (!json.success) { error.value = json.error || '신청 정보를 불러오지 못했습니다.'; return }
+    app.value = json.data
+    setPartnerStatus(json.data.status)
+  } catch (e: any) {
+    error.value = userErrorMessage(e, '신청 정보를 불러오지 못했습니다. 네트워크 연결을 확인해 주세요.')
+  } finally {
+    loading.value = false
+  }
 }
 
 function toBase64(file: File): Promise<string> {
@@ -68,8 +77,8 @@ async function uploadDoc(docType: string, ev: Event) {
 
 async function openDoc(fileId: string) {
   // Private file: fetched with the cookie session, shown from a local blob URL (never a shareable link).
-  const res = await fetch(`${API_BASE_URL}/api/v1/storage/file/${fileId}`)
-  if (!res.ok) { error.value = '파일을 열 수 없습니다.'; return }
+  const res = await fetch(`${API_BASE_URL}/api/v1/storage/file/${fileId}`).catch(() => null)
+  if (!res || !res.ok) { error.value = '파일을 열 수 없습니다.'; return }
   const url = URL.createObjectURL(await res.blob())
   window.open(url, '_blank', 'noopener')
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
@@ -105,6 +114,8 @@ onMounted(load)
         <li><span class="rounded-full px-2.5 py-1" :class="app && app.kyc_status === 'APPROVED' ? 'bg-success-soft text-success' : 'bg-surface-3 text-ink-muted'">4 완료</span></li>
       </ol>
       <p v-if="error" role="alert" class="rounded-xl border border-danger bg-danger-soft p-3 font-bold text-danger">{{ error }}</p>
+      <OmSkeleton v-if="loading && !app" :lines="3" />
+      <div v-if="!loading && !app && error" class="flex justify-center"><OmButton variant="outline" size="sm" @click="load">다시 시도</OmButton></div>
       <p v-if="msg" role="status" class="rounded-xl border border-success bg-success-soft p-3 font-bold text-success">{{ msg }}</p>
 
       <section v-if="app" class="space-y-2 rounded-2xl bg-surface p-5 shadow-sm" data-testid="application-status">

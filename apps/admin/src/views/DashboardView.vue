@@ -310,7 +310,7 @@ onMounted(loadDashboard)
             <line :x1="PAD" :x2="W - PAD" :y1="H - PAD - 14" :y2="H - PAD - 14" class="stroke-line" stroke-width="1" />
             <polyline :points="gmvPoints" fill="none" class="stroke-primary" stroke-width="2" />
             <polyline :points="ordPoints" fill="none" class="stroke-success" stroke-width="2" />
-            <g v-for="(s, i) in xTicks" :key="s.day">
+            <g v-for="s in xTicks" :key="s.day">
               <text :x="xAt(series30.indexOf(s))" :y="H - 2" text-anchor="middle" font-size="9" class="fill-ink-subtle">{{ String(s.day).slice(5) }}</text>
             </g>
           </svg>

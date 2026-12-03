@@ -10,7 +10,6 @@ const toastApi = useToast()
 const U = '문제가 발생했습니다. 잠시 후 다시 시도해주세요.'
 
 const METHOD_LABEL: Record<string, string> = { PARCEL: '택배', DIRECT: '직접배송', OVERSEAS: '해외배송' }
-const FEE_LABEL: Record<string, string> = { FREE: '무료', PAID: '유료', CONDITIONAL: '조건부 무료', PER_QTY: '수량별' }
 
 const rows = ref<any[]>([])
 const carriers = ref<any[]>([])

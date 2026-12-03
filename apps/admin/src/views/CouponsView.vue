@@ -10,7 +10,6 @@ const toastApi = useToast()
 const U = '문제가 발생했습니다. 잠시 후 다시 시도해주세요.'
 const PERCENT_DEFAULT_CAP = 50000
 const SCOPE_LABEL: Record<string, string> = { ALL: '전체', SELLER: '스토어', PRODUCT: '지정 상품', CATEGORY: '지정 카테고리' }
-const METHOD_LABEL: Record<string, string> = { DOWNLOAD: '다운로드', CODE: '코드 입력', AUTO: '자동 발급' }
 
 const tab = ref<'PLATFORM' | 'SELLER'>('PLATFORM')
 const rows = ref<any[]>([])
