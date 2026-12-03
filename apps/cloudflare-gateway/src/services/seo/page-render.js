@@ -7,7 +7,7 @@
 //
 // Results:
 //   { status: 200|404|410, head, jsonld, summary_html }  page data
-//   { status: 301, location }                            PDP slug repair (caller keeps the query)
+//   { status: 301, location }                            PDP slug repair / client-only redirects (caller keeps the query)
 //   { status: 'pass' }                                   nothing to add (shell served untouched)
 // Unprefixed paths are the edge's job (Geo/cookie 302, legacy 301) and pass here.
 
@@ -40,7 +40,17 @@ export const STATIC_PAGES = {
   '/legal/terms': { title: `이용약관 | ${SITE_NAME}`, description: `${SITE_NAME} 플랫폼 이용약관입니다.` },
   '/legal/privacy': { title: `개인정보처리방침 | ${SITE_NAME}`, description: `${SITE_NAME} 개인정보처리방침입니다.` },
   '/legal/refund': { title: `취소·반품·환불 안내 | ${SITE_NAME}`, description: `${SITE_NAME}의 주문 취소, 반품, 환불 절차 안내입니다.` },
-  '/policy/shipping': { title: `배송 정책 | ${SITE_NAME}`, description: '배송비는 판매자(직영·입점)마다 다르며, 한 주문에 여러 판매자의 상품이 있으면 판매자별로 따로 계산됩니다.' }
+  '/policy/shipping': { title: `배송 정책 | ${SITE_NAME}`, description: '배송비는 판매자(직영·입점)마다 다르며, 한 주문에 여러 판매자의 상품이 있으면 판매자별로 따로 계산됩니다.' },
+  '/policy/escrow': { title: `구매안전서비스 | ${SITE_NAME}`, description: `${SITE_NAME} 운영 사업자의 구매안전서비스 가입 정보입니다.` }
+};
+
+/** SPA paths that only redirect in the client (router + PolicyView MOVED): the edge answers the same move as a 301. */
+export const MOVED_PATHS = {
+  '/profile': '/my/settings',
+  '/policy/terms': '/legal/terms',
+  '/policy/privacy': '/legal/privacy',
+  '/policy/returns': '/legal/refund',
+  '/policy/refund': '/legal/refund'
 };
 
 const seg = (raw) => {
@@ -290,6 +300,9 @@ export async function renderSeoPage(env, base, rawPath, rawQuery = '') {
   if (isNoindex(bare) || isSearch(bare)) {
     return page(200, localeHead({ lang: c.lang, currency: c.currency, bare, base: b, title: SITE_NAME, query }));
   }
-  return { status: 'pass' };
+  if (MOVED_PATHS[bare]) return { status: 301, location: c.L(MOVED_PATHS[bare]) };
+  // Every storefront route is matched above; anything else is the SPA's
+  // not-found screen, so it answers 404 instead of a soft-404 200.
+  return notFound(c, bare);
 }
 
