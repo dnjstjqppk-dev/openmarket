@@ -254,4 +254,18 @@ await t.test("NEW-13 explicit 'false' opts out of the approval requirement", asy
   assert.equal(ok.json.data.recovery_codes.length, 10);
 });
 
+await t.test('d1_80 untrue launch-seed hero banners are off; rewritten banners are left alone', async () => {
+  const g = await boot();
+  const seeded = g.db.prepare("SELECT id, is_active FROM banners WHERE id IN ('bnr_001','bnr_002','bnr_003') ORDER BY id").all();
+  assert.equal(seeded.length, 3, 'seed rows kept (no delete)');
+  assert.ok(seeded.every((b) => b.is_active === 0), JSON.stringify(seeded));
+  const pub = await g.call('/api/v1/banners');
+  assert.equal(pub.status, 200);
+  assert.ok(!pub.json.data.some((b) => /10,000원|차액 적립|메가 쇼핑/.test(`${b.title} ${b.subtitle}`)), 'public list carries none of the untrue copy');
+  // Re-running the migration must not switch off a banner an operator rewrote and re-enabled.
+  g.db.prepare("UPDATE banners SET title = '운영자 수정 배너', is_active = 1 WHERE id = 'bnr_001'").run();
+  g.db.exec(fs.readFileSync(new URL('../migrations/d1_80_deactivate_untrue_hero_banners.sql', import.meta.url), 'utf8'));
+  assert.equal(g.db.prepare("SELECT is_active FROM banners WHERE id = 'bnr_001'").get().is_active, 1);
+});
+
 t.finish();

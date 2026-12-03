@@ -98,10 +98,15 @@ await t.test('C01 live banner/notification rows carry no unverified claims', asy
     .all()
     .map((r) => r.t)
     .join('\n')
-  assert.ok(rows.length > 0, 'seed banners must exist to guard')
+  // d1_80 switched the untrue launch-seed banners off (rows kept), so the live
+  // set may be empty; whatever is active must still be clean.
+  const seeded = g.db.prepare("SELECT COUNT(*) AS n, SUM(is_active) AS on_ FROM banners WHERE id IN ('bnr_001','bnr_002','bnr_003')").get()
+  assert.equal(seeded.n, 3, 'seed banner rows are kept for the operator to rewrite')
+  assert.equal(seeded.on_, 0, 'untrue seed banners stay off')
   checkClean('banners', rows)
   checkClean('notifications', noti)
-  assert.ok(rows.includes('10,000원'), 'welcome banner keeps the real 10,000 credit')
+  // "가입 즉시 10,000원" was untrue: the credit needs email verification (NEW-P0-02).
+  assert.ok(!rows.includes('가입 즉시'), 'no instant signup-credit claim is live')
 })
 
 await t.test('C02 locale dictionaries carry no unverified claims', async () => {

@@ -52,9 +52,9 @@ function pickSku(g) {
 }
 
 function lagSchema(g) {
-  // Simulate an operator that deployed new code without applying d1_79.
-  const info = g.db.prepare("DELETE FROM schema_migrations WHERE version = 'd1_79_backfill_partner_shipping_policies.sql'").run();
-  assert.equal(info.changes, 1, 'seeded schema ledger carries d1_79');
+  // Simulate an operator that deployed new code without applying the newest migration (d1_80).
+  const info = g.db.prepare("DELETE FROM schema_migrations WHERE version = 'd1_80_deactivate_untrue_hero_banners.sql'").run();
+  assert.equal(info.changes, 1, 'seeded schema ledger carries d1_80');
 }
 
 // ---------- K-1: checkout schema guard (P2-R1) ----------

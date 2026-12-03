@@ -1,4 +1,6 @@
 -- migrations/ops/2026-11-27_banner_truth.sql
+-- SUPERSEDED 2026-12-03 by migrations/d1_80_deactivate_untrue_hero_banners.sql (applied through the
+-- migrate-d1-remote workflow, which also covers bnr_001). Kept for the record; do not run it separately.
 -- Production data fix (NOT a numbered migration: no schema change, no REQUIRED_SCHEMA_VERSION bump).
 -- Found by the 2026-11-27 UI/UX QA (reports/UIUX_FULL_QA_2026-11-27.md). Two live HOME_HERO banners advertise
 -- things the platform no longer does:
