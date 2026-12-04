@@ -292,6 +292,7 @@ onMounted(loadOrders)
                   >
                     배송추적 →
                   </button>
+                  <a v-if="item.tracking_url" :href="item.tracking_url" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-info hover:underline">택배사 조회 ↗</a>
                 </div>
               </div>
             </div>

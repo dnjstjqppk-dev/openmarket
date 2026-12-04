@@ -461,8 +461,9 @@ onMounted(loadOrderDetail)
             <li class="flex justify-between text-ink-muted"><span>배송비</span><span>{{ sub.shipping_fee ? won(sub.shipping_fee) : '무료' }}<template v-if="orderRemoteZone"> ({{ orderRemoteZone.zone_name }} 추가배송비 {{ won(orderRemoteZone.surcharge_amount) }} 포함)</template></span></li>
             <li v-if="sub.estimated_delivery_date" class="flex justify-between text-ink-muted" data-testid="scheduled-arrival"><span>도착 예정일</span><span class="font-bold text-ink">{{ sub.estimated_delivery_date }}</span></li>
           </ul>
-          <div v-if="sub.tracking_number" class="text-[11px] text-ink-muted mb-3">{{ sub.carrier_code }} · <button class="underline" @click="copyTracking(sub.tracking_number)">{{ sub.tracking_number }}</button>
-            <button class="ml-2 text-primary font-bold" @click="loadMilestoneTracking(sub.id)">배송 조회</button></div>
+          <div v-if="sub.tracking_number" class="text-[11px] text-ink-muted mb-3">{{ sub.carrier_name || sub.carrier_code || '택배사 미정' }} · <button class="underline" :aria-label="`송장번호 ${sub.tracking_number} 복사`" @click="copyTracking(sub.tracking_number)">{{ sub.tracking_number }}</button>
+            <button class="ml-2 text-primary font-bold" @click="loadMilestoneTracking(sub.id)">배송 조회</button>
+            <a v-if="sub.tracking_url" :href="sub.tracking_url" target="_blank" rel="noopener noreferrer" class="ml-2 text-info font-bold hover:underline">택배사 조회 ↗</a></div>
           <div class="flex flex-wrap gap-2">
             <button v-if="['PAYMENT_CONFIRMED','PREPARING'].includes(sub.status) && subs.filter(s => s.status !== 'CANCELLED').length > 1" :disabled="busy" @click="handleCancelSub(sub)"
               class="px-3 py-1.5 rounded-full border border-danger text-danger text-xs font-bold">이 판매자 상품만 취소</button>
@@ -656,6 +657,7 @@ onMounted(loadOrderDetail)
                   >
                     {{ copyToast === item.tracking_number ? '✓ 복사됨' : '송장 복사' }}
                   </button>
+                  <a v-if="item.tracking_url" :href="item.tracking_url" target="_blank" rel="noopener noreferrer" class="text-[11px] px-2 py-0.5 rounded border border-line text-info font-semibold hover:underline">택배사 조회 ↗</a>
                   <button
                     @click="loadMilestoneTracking(item.sub_order_id || order.id)"
                     class="text-[11px] px-2.5 py-0.5 bg-secondary hover:bg-secondary-hover text-secondary-on rounded font-bold cursor-pointer"
@@ -695,7 +697,8 @@ onMounted(loadOrderDetail)
                 <span class="px-2 py-0.5 rounded bg-info-soft text-info text-[10px] font-mono">{{ trackingInfo.current_milestone }}</span>
               </h3>
               <p class="text-[11px] text-ink-muted mt-0.5">
-                특송사: {{ trackingInfo.carrier || '지정 특송사' }} | 송장번호: {{ trackingInfo.tracking_number || '발급 준비중' }}
+                택배사: {{ trackingInfo.carrier || '미정' }} | 송장번호: {{ trackingInfo.tracking_number || '발급 준비중' }}
+                <a v-if="trackingInfo.full_tracking_url" :href="trackingInfo.full_tracking_url" target="_blank" rel="noopener noreferrer" class="ml-1 font-bold text-info hover:underline">택배사 조회 ↗</a>
                 <span v-if="trackingInfo.customs_clearance_no"> | 통관번호: {{ trackingInfo.customs_clearance_no }}</span>
               </p>
             </div>

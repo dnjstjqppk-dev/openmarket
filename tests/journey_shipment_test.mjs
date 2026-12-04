@@ -3,6 +3,7 @@
 // -> delivered -> confirm. Tracking numbers, states and ownership matrixed.
 import assert from 'node:assert/strict';
 import { createGateway, createRunner } from './lib/harness.mjs';
+import { resolveCarrier, carrierView } from '../apps/cloudflare-gateway/src/routes/global-logistics.js';
 
 const t = createRunner('Fulfilment journey (ship -> track -> deliver)');
 
@@ -86,6 +87,13 @@ await t.test('SJ1. full path ships, tracks, delivers and opens review', async ()
   const tr = await g.call(`/api/v1/orders/${orderId}/tracking`, { token: cust });
   assert.equal(tr.json.tracking[0].tracking_number, 'HJ-9876543210', 'buyer sees tracking');
   assert.ok(tr.json.tracking[0].events.find((e) => e.stage_code === 'SHIPPED' && e.stage_name === '판매자 출고'), 'ship event logged');
+  assert.equal(tr.json.tracking[0].carrier_name, '한진택배', 'carrier shown by name');
+  assert.equal(tr.json.tracking[0].tracking_url, 'https://www.hanjin.com/kor/CMS/DeliveryMgr/WaybillSch.do?mCode=MN038&wbl_num=HJ-9876543210', 'carrier tracking page linked');
+  const od = (await g.call(`/api/v1/orders/${orderId}`, { token: cust })).json;
+  const odData = od.data || od;
+  assert.equal(odData.sub_orders[0].carrier_name, '한진택배', 'order detail carries carrier name');
+  assert.ok(odData.sub_orders[0].tracking_url?.endsWith('wbl_num=HJ-9876543210'), 'order detail carries tracking link');
+  assert.equal(odData.items[0].tracking_url, odData.sub_orders[0].tracking_url, 'line items carry the same link');
   await g.call(`/api/v1/orders/${orderId}/advance-tracking`, { method: 'POST', token: s.adm });
   await g.call(`/api/v1/orders/${orderId}/advance-tracking`, { method: 'POST', token: s.adm });
   const tr2 = await g.call(`/api/v1/orders/${orderId}/tracking`, { token: cust });
@@ -234,6 +242,19 @@ await t.test('SJ8. prepare confirms once from payment-confirmed only', async () 
   assert.equal(ok.json.status, 'PREPARING', 'confirmed');
   const again = await g.call(`/api/v1/partner/orders/${subId}/prepare`, { method: 'POST', token: s.ptA });
   assert.equal(again.json.code, 'NOT_CONFIRMABLE', 'repeat refused');
+});
+
+await t.test('SJ9. carrier codes, names and short names resolve to one tracking page', () => {
+  for (const raw of ['CJ_DOMESTIC', 'CJ대한통운 국내택배', 'CJ대한통운', 'cj 대한통운']) assert.equal(resolveCarrier(raw)?.code, 'CJ_DOMESTIC', raw);
+  assert.equal(resolveCarrier('CJ대한통운 국제특송')?.code, 'CJ_GLOBAL', 'full global name is not folded into domestic');
+  assert.equal(resolveCarrier('우체국')?.code, 'POST_KR');
+  assert.equal(resolveCarrier('롯데글로벌로지스')?.code, 'LOTTE');
+  assert.equal(resolveCarrier('DHL Express International')?.code, 'DHL_EXPRESS');
+  assert.equal(resolveCarrier('동네퀵'), null, 'unknown carrier is not guessed');
+  assert.deepEqual(carrierView('동네퀵', 'AB123456'), { carrier_name: '동네퀵', tracking_url: null }, 'unknown carrier keeps seller text, no link');
+  assert.deepEqual(carrierView(null, 'AB123456'), { carrier_name: null, tracking_url: null });
+  assert.equal(carrierView('LOTTE', '').tracking_url, null, 'no number, no link');
+  assert.equal(carrierView('POST_KR', '6012345678901').tracking_url, 'https://service.epost.go.kr/trace.RetrieveRegiPrclDeliv.postal?sid1=6012345678901');
 });
 
 t.finish();

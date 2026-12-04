@@ -12,16 +12,47 @@ export const SUPPORTED_CARRIERS = [
   { code: 'DHL', name: 'DHL Express', type: 'CROSS_BORDER', tracking_url: 'https://www.dhl.com/kr-ko/home/tracking/tracking-express.html?submit=1&tracking-id=' },
   { code: 'DHL_EXPRESS', name: 'DHL Express International', type: 'CROSS_BORDER', tracking_url: 'https://www.dhl.com/kr-ko/home/tracking/tracking-express.html?submit=1&tracking-id=' },
   { code: 'FEDEX', name: 'FedEx International', type: 'CROSS_BORDER', tracking_url: 'https://www.fedex.com/fedextrack/?trknbr=' },
-  { code: 'EMS', name: '우체국 국제특송 (EMS)', type: 'CROSS_BORDER', tracking_url: 'https://service.epost.go.kr/trace.RetrieveEmsRspntTrace.comm?POST_CODE=' },
+  { code: 'EMS', name: '우체국 국제특송 (EMS)', type: 'CROSS_BORDER', tracking_url: 'https://service.epost.go.kr/trace.RetrieveEmsTrace.postal?ems_gubun=E&POST_CODE=' },
   { code: 'CAINIAO', name: '차이냐오 글로벌 (Cainiao)', type: 'CROSS_BORDER', tracking_url: 'https://global.cainiao.com/detail.htm?mailNoList=' },
-  { code: 'SF_EXPRESS', name: '순풍 익스프레스 (SF Express)', type: 'CROSS_BORDER', tracking_url: 'https://www.sf-international.com/kr/ko/dynamic_function/waybill/' },
+  { code: 'SF_EXPRESS', name: '순풍 익스프레스 (SF Express)', type: 'CROSS_BORDER', tracking_url: 'https://www.sf-international.com/kr/ko/dynamic_function/waybill/#search/bill-number/' },
   { code: 'HANJIN_GLOBAL', name: '한진 국제특송', type: 'CROSS_BORDER', tracking_url: 'https://www.hanjin.com/kor/CMS/DeliveryMgr/WaybillSch.do?mCode=MN038&wbl_num=' },
   { code: 'CJ_DOMESTIC', name: 'CJ대한통운 국내택배', type: 'DOMESTIC', tracking_url: 'https://www.cjlogistics.com/ko/tool/parcel/tracking?gnbInvcNo=' },
-  { code: 'POST_KR', name: '우체국택배', type: 'DOMESTIC', tracking_url: 'https://service.epost.go.kr/trace.RetrieveDomRspntTrace.comm?sid1=' },
+  { code: 'POST_KR', name: '우체국택배', type: 'DOMESTIC', tracking_url: 'https://service.epost.go.kr/trace.RetrieveRegiPrclDeliv.postal?sid1=' },
   { code: 'HANJIN', name: '한진택배', type: 'DOMESTIC', tracking_url: 'https://www.hanjin.com/kor/CMS/DeliveryMgr/WaybillSch.do?mCode=MN038&wbl_num=' },
   { code: 'LOTTE', name: '롯데택배', type: 'DOMESTIC', tracking_url: 'https://www.lotteglogis.com/home/reservation/tracking/linkView?InvNo=' },
   { code: 'LOGEN', name: '로젠택배', type: 'DOMESTIC', tracking_url: 'https://www.ilogen.com/web/personal/trace/' }
 ];
+
+// Sellers record the carrier as a code (CJ_DOMESTIC), the directory name ("CJ대한통운 국내택배") or a short
+// name typed/picked elsewhere ("CJ대한통운", "우체국"). Domestic entries win a short-name match.
+const CARRIER_ALIASES = [
+  ['cj대한통운', 'CJ_DOMESTIC'], ['대한통운', 'CJ_DOMESTIC'], ['cjlogistics', 'CJ_DOMESTIC'],
+  ['우체국', 'POST_KR'], ['epost', 'POST_KR'], ['한진', 'HANJIN'], ['롯데', 'LOTTE'], ['로젠', 'LOGEN'],
+  ['ems', 'EMS'], ['dhl', 'DHL'], ['fedex', 'FEDEX'], ['페덱스', 'FEDEX'], ['cainiao', 'CAINIAO'], ['차이냐오', 'CAINIAO'],
+  ['sfexpress', 'SF_EXPRESS'], ['순풍', 'SF_EXPRESS']
+];
+const norm = (v) => String(v || '').toLowerCase().replace(/[\s()_.\-]/g, '');
+
+export function resolveCarrier(raw) {
+  if (!raw) return null;
+  const key = norm(raw);
+  const byCode = SUPPORTED_CARRIERS.find((c) => norm(c.code) === key || norm(c.name) === key);
+  if (byCode) return byCode;
+  const alias = CARRIER_ALIASES.find(([a]) => key.startsWith(a));
+  return alias ? SUPPORTED_CARRIERS.find((c) => c.code === alias[1]) : null;
+}
+
+// Display name + public tracking page for a recorded shipment. An unknown carrier keeps the seller's
+// text and gets no link (never guess a carrier for the customer).
+export function carrierView(raw, trackingNumber) {
+  if (!raw) return { carrier_name: null, tracking_url: null };
+  const c = resolveCarrier(raw);
+  const no = String(trackingNumber || '').trim();
+  return {
+    carrier_name: c ? c.name : String(raw),
+    tracking_url: c && c.tracking_url && no ? `${c.tracking_url}${encodeURIComponent(no)}` : null
+  };
+}
 
 export const MILESTONE_STAGES = [
   { stage: 'PREPARING', code: 'PREPARING', step: 1, order: 1, name: '상품 준비 및 검수', label: '상품 준비/검수', desc: '글로벌 풀필먼트 검수 및 수출 포장' },
@@ -77,7 +108,7 @@ export async function handleGlobalLogisticsRoutes(request, url, env, corsHeaders
     // No carrier recorded -> no carrier (it used to default to "CJ대한통운 국제특송" with a CJ tracking link).
     // A carrier name we do not know is shown as entered, without a tracking link.
     const carrierInfo = subOrder.carrier_code
-      ? (SUPPORTED_CARRIERS.find(c => c.code === subOrder.carrier_code || c.name === subOrder.carrier_code)
+      ? (resolveCarrier(subOrder.carrier_code)
         || { code: subOrder.carrier_code, name: subOrder.carrier_code, tracking_url: null })
       : null;
 

@@ -8,6 +8,7 @@ import { REASON_CODES, faultOf, partnerReturnFees, returnFeeFor, isFullReturn } 
 import {
   createOrder, cancelOrder, cancelSubOrder, confirmPurchase, loadOrderBundle, autoConfirmDelivered, expireStaleOrders
 } from '../services/orders.js';
+import { carrierView } from './global-logistics.js';
 
 export const RETURN_WINDOW_DAYS_DEFAULT = 7;
 // 5-5 (decision-15): the lowest-price compensation scheme is retired. New
@@ -25,6 +26,7 @@ function presentOrder(b) {
     id: s.id, sub_order_no: s.sub_order_no, partner_id: s.partner_id, business_name: s.business_name, sales_model: s.sales_model,
     status: s.status, goods_amount: s.goods_amount, shipping_fee: s.shipping_fee, total_amount: s.total_amount,
     coupon_discount_allocated: s.coupon_discount_allocated, carrier_code: s.carrier_code, tracking_number: s.tracking_number,
+    ...carrierView(s.carrier_code, s.tracking_number),
     shipped_at: s.shipped_at, delivered_at: s.delivered_at, purchase_confirmed_at: s.purchase_confirmed_at,
     estimated_delivery_date: s.estimated_delivery_date, is_late_compensated: s.is_late_compensated,
     // Shown before a return is requested (단순변심 반품 시 차감되는 편도 배송비)
@@ -36,7 +38,7 @@ function presentOrder(b) {
     ...orderOut,
     checkout_idempotency_key: undefined,
     sub_orders: subsOut,
-    items: subsOut.flatMap((s) => s.items.map((i) => ({ ...i, status: s.status, partner_name: s.business_name, partner_id: s.partner_id, carrier: s.carrier_code, tracking_number: s.tracking_number })))
+    items: subsOut.flatMap((s) => s.items.map((i) => ({ ...i, status: s.status, partner_name: s.business_name, partner_id: s.partner_id, carrier: s.carrier_name || s.carrier_code, carrier_code: s.carrier_code, tracking_url: s.tracking_url, tracking_number: s.tracking_number })))
   };
 }
 
@@ -147,7 +149,7 @@ export async function handleOrderRoutes(request, url, env, corsHeaders) {
     const tracking = [];
     for (const s of b.subs) {
       const { results: logs } = await env.DB.prepare('SELECT stage_code, stage_name, location, description, occurred_at FROM milestone_tracking_logs WHERE sub_order_id = ? ORDER BY occurred_at').bind(s.id).all();
-      tracking.push({ sub_order_id: s.id, partner_name: s.business_name, carrier_code: s.carrier_code, tracking_number: s.tracking_number, status: s.status, shipped_at: s.shipped_at, delivered_at: s.delivered_at, events: logs });
+      tracking.push({ sub_order_id: s.id, partner_name: s.business_name, carrier_code: s.carrier_code, ...carrierView(s.carrier_code, s.tracking_number), tracking_number: s.tracking_number, status: s.status, shipped_at: s.shipped_at, delivered_at: s.delivered_at, events: logs });
     }
     return json(corsHeaders, { success: true, order_id: b.order.id, order_no: b.order.order_no, payment_status: b.order.payment_status, tracking, carrier_api: 'NOT_INTEGRATED' });
   }
