@@ -1,16 +1,19 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import LoginView from '../views/LoginView.vue';
 import DashboardView from '../views/DashboardView.vue';
-import BulkUploadView from '../views/BulkUploadView.vue';
-import ShipmentView from '../views/ShipmentView.vue';
-import QnaManageView from '../views/QnaManageView.vue';
-import ProfileManageView from '../views/ProfileManageView.vue';
-import BiddingView from '../views/BiddingView.vue';
-import UrlImportView from '../views/UrlImportView.vue';
-import MultiChannelListingView from '../views/MultiChannelListingView.vue';
 import ApplyView from '../views/ApplyView.vue';
-import ApplicationView from '../views/ApplicationView.vue';
 import NotFoundView from '../views/NotFoundView.vue';
+// Entry-only eager imports (admin P2-1 precedent): the login/apply entries,
+// the dashboard landing and the 404 ride the initial bundle; every other
+// screen is its own chunk, downloaded only when the seller opens it.
+const BulkUploadView = () => import('../views/BulkUploadView.vue');
+const ShipmentView = () => import('../views/ShipmentView.vue');
+const QnaManageView = () => import('../views/QnaManageView.vue');
+const ProfileManageView = () => import('../views/ProfileManageView.vue');
+const BiddingView = () => import('../views/BiddingView.vue');
+const UrlImportView = () => import('../views/UrlImportView.vue');
+const MultiChannelListingView = () => import('../views/MultiChannelListingView.vue');
+const ApplicationView = () => import('../views/ApplicationView.vue');
 import { getPartnerStatus, ensurePartnerSession } from '../config';
 
 const router = createRouter({

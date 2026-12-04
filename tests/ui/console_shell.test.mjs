@@ -88,4 +88,17 @@ await t.test('S05 pre-existing routes still resolve', async () => {
   }
 })
 
+await t.test('S06 console routers lazy-load every non-entry screen', async () => {
+  // Admin P2-1 precedent: only the unauthenticated entries + landing + 404 ride
+  // the initial bundle; every authenticated screen is its own chunk.
+  for (const [app, entries] of [
+    ['partner', ['LoginView', 'DashboardView', 'ApplyView', 'NotFoundView']],
+    ['admin', ['LoginView', 'DashboardView', 'NotFoundView']]
+  ]) {
+    const r = read(app, 'src/router/index.ts')
+    const eager = [...r.matchAll(/^import (\w+) from '\.\.\/views\//gm)].map((m) => m[1])
+    assert.deepEqual([...eager].sort(), [...entries].sort(), `${app} eager views stay entry-only`)
+  }
+})
+
 t.finish()
