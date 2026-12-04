@@ -1,12 +1,11 @@
 {
   "name": "OLMOA (올모아) - 글로벌 오픈마켓",
   "short_name": "OLMOA",
-  "description": "글로벌 종합 쇼핑몰 올모아(OLMOA). 전 세계 인기 상품, 패션, 전자, 라이프스타일 최저가 & 무료배송.",
+  "description": "국내외 판매자의 상품을 한곳에서 비교하고 구매하는 오픈마켓입니다.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#1D4ED8",
-  "orientation": "portrait-primary",
   "icons": [
     {
       "src": "/olmoa-symbol.svg",

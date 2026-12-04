@@ -239,4 +239,26 @@ await t.test('C07 terms articles stay contiguous after article 5 removal', async
   assert.ok(!stripComments(v).includes('최저가'), 'guarantee article stays out of the view')
 })
 
+await t.test('C08 app shells carry no unverified claims', async () => {
+  // 2026-12-04: the storefront manifest advertised blanket "최저가 & 무료배송"
+  // (retired by decision-15, forbidden by decision-19) while src/ stayed clean —
+  // index.html + public/ were outside every honesty walk. Pin them here.
+  const files = [
+    'apps/storefront/index.html',
+    'apps/admin/index.html',
+    'apps/partner/index.html',
+    ...walk('apps/storefront/public', ['.webmanifest', '.js', '.txt']),
+    ...walk('apps/admin/public', ['.webmanifest', '.js', '.txt']),
+    ...walk('apps/partner/public', ['.webmanifest', '.js', '.txt'])
+  ]
+  assert.ok(files.length >= 12, `expected the shell files, got ${files.length}`)
+  for (const f of files) {
+    const text = stripComments(read(f))
+    checkClean(f, text)
+    for (const phrase of [...PRICE_GUARANTEE_BANNED, '최저가', '무료배송']) {
+      assert.ok(!text.includes(phrase), `${f} must not promise "${phrase}"`)
+    }
+  }
+})
+
 t.finish()
