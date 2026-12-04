@@ -27,12 +27,15 @@
   //   JWT_SECRET (>=32 chars), ALLOWED_ORIGINS, PAYMENT_MODE=live + TOSS_SECRET_KEY/TOSS_CLIENT_KEY,
   //   CARRIER_WEBHOOK_SECRET, (optional) SOLAPI_API_KEY/SOLAPI_API_SECRET, PRICESCANNER_API_KEY,
   //   (optional) UNIPASS_API_KEY for customs PCCC verification (FORMAT_ONLY without it).
+  //   Mail: RESEND_API_KEY (secret). Sending stays off until it is set AND olmoa.com is verified in Resend (DNS).
+  //   EMAIL_REPLY_TO (var) only once that inbox exists (e.g. Cloudflare Email Routing for cs@olmoa.com).
   //   Phase 2 channels: SMARTSTORE_CLIENT_ID/SMARTSTORE_CLIENT_SECRET, COUPANG_ACCESS_KEY/COUPANG_SECRET_KEY/COUPANG_VENDOR_ID.
   //   Phase 6-7 IndexNow: INDEXNOW_KEY (8-128 chars [A-Za-z0-9-]; serves /<key>.txt and signs drains), optional INDEXNOW_ENDPOINT override.
   // Local development overrides these through apps/cloudflare-gateway/.dev.vars (git-ignored).
   "vars": {
     "ENVIRONMENT": "production",
-    "RETURN_WINDOW_DAYS": "7"
+    "RETURN_WINDOW_DAYS": "7",
+    "EMAIL_FROM": "OLMOA <no-reply@olmoa.com>"
   },
   // O12: Workers Rate Limiting (per Cloudflare location, approximate). namespace_id is an account-unique integer string.
   "ratelimits": [

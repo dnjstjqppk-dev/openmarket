@@ -40,6 +40,18 @@ export function requireLocale(raw) {
   return v;
 }
 
+// At most one mail per account per minute and three per hour, counted from the issued tokens
+// (reset-token pruning keeps the newest three unused rows, so the hourly cap stays observable).
+const MAIL_TOKEN_TABLES = new Set(['password_reset_tokens', 'email_verification_tokens']);
+export async function mailThrottled(env, table, userId) {
+  if (!MAIL_TOKEN_TABLES.has(table)) throw new Error(`mailThrottled: unknown table ${table}`);
+  const row = await env.DB.prepare(
+    `SELECT COALESCE(SUM(CASE WHEN created_at >= datetime('now', '-60 seconds') THEN 1 ELSE 0 END), 0) AS last_minute, COUNT(*) AS last_hour
+       FROM ${table} WHERE user_id = ? AND created_at >= datetime('now', '-1 hour')`
+  ).bind(userId).first();
+  return Number(row?.last_minute || 0) >= 1 || Number(row?.last_hour || 0) >= 3;
+}
+
 export async function handleAuthRoutes(request, url, env, corsHeaders) {
   if (!url.pathname.startsWith('/api/v1/auth')) return null;
   const p = url.pathname;
@@ -277,7 +289,9 @@ export async function handleAuthRoutes(request, url, env, corsHeaders) {
     const user = await env.DB.prepare('SELECT id FROM users WHERE LOWER(email) = ?').bind(email).first();
     let devToken;
     // NOTE: the answer below depends on provider configuration, not on whether the address exists (no enumeration).
-    if (user) {
+    // Per-recipient cap (the IP limiter alone lets anyone flood a stranger's inbox and burn the provider quota):
+    // a throttled request issues nothing and gets the same answer; the mail already sent stays valid.
+    if (user && !(await mailThrottled(env, 'password_reset_tokens', user.id))) {
       // P2-SEC-09: at most 3 live reset tokens per account — prune older unused ones
       // (used tokens stay for the audit trail). rowid breaks created_at ties.
       await env.DB.prepare(`DELETE FROM password_reset_tokens WHERE user_id = ? AND used_at IS NULL AND id NOT IN (
@@ -291,7 +305,7 @@ export async function handleAuthRoutes(request, url, env, corsHeaders) {
       if (emailConfigured(env)) {
         const mail = resetPasswordMail(env, `${storefrontBaseUrl(env)}/forgot-password?token=${token}`);
         try {
-          await sendEmail(env, { to: email, subject: mail.subject, html: mail.html });
+          await sendEmail(env, { to: email, ...mail });
         } catch {
           throw unavailable('EMAIL_SEND_FAILED', '재설정 메일 발송에 실패했습니다. 잠시 후 다시 시도해 주세요.');
         }
@@ -325,6 +339,11 @@ export async function handleAuthRoutes(request, url, env, corsHeaders) {
 
   if (p === '/api/v1/auth/send-verification' && request.method === 'POST') {
     const me = await requireAuth(request, env);
+    const acct = await env.DB.prepare('SELECT email_verified FROM users WHERE id = ?').bind(me.userId).first();
+    if (acct && Number(acct.email_verified) === 1) return json(corsHeaders, { success: true, already_verified: true, message: '이미 인증된 이메일입니다.' });
+    if (await mailThrottled(env, 'email_verification_tokens', me.userId)) {
+      throw new HttpError(429, 'EMAIL_THROTTLED', '인증 메일을 방금 보냈습니다. 메일함(스팸함 포함)을 확인하시고, 1분 뒤에 다시 요청해 주세요.');
+    }
     const token = randomToken(24);
     await env.DB.prepare('INSERT INTO email_verification_tokens (id, user_id, token, expires_at) VALUES (?, ?, ?, ?)')
       .bind(newId('evt'), me.userId, await sha256Hex(token), new Date(Date.now() + 24 * 3600 * 1000).toISOString()).run();
@@ -332,7 +351,7 @@ export async function handleAuthRoutes(request, url, env, corsHeaders) {
       const account = await env.DB.prepare('SELECT email FROM users WHERE id = ?').bind(me.userId).first();
       const mail = verifyEmailMail(env, `${storefrontBaseUrl(env)}/verify-email?token=${token}`);
       try {
-        await sendEmail(env, { to: account.email, subject: mail.subject, html: mail.html });
+        await sendEmail(env, { to: account.email, ...mail });
       } catch {
         throw unavailable('EMAIL_SEND_FAILED', '인증 메일 발송에 실패했습니다. 잠시 후 다시 시도해 주세요.');
       }

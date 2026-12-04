@@ -9,8 +9,35 @@
 |---|---|---|
 | 0-1 | 약관·개인정보처리방침·환불정책 법률 검토 후 관리자 `/legal`에 정식 게시 | 지금 `/legal/*`는 "검토 전 초안" 배너 상태(GO_LIVE G12 FAIL). PG 가맹 심사 때 사이트의 약관·환불정책·사업자정보 표시를 확인함 |
 | 0-2 | 상업 정책 결정-01~14(수수료·쿠폰·적립금·등급·당일출고) 확정 → 관리자 > 정책에서 값 입력 | 판매자 입점 계약과 정산 금액이 이 값에 묶임 |
-| 0-3 | 이메일 발송: Resend 가입, `olmoa.com` 도메인 인증, 워커 시크릿 `RESEND_API_KEY` + `EMAIL_FROM`(예: `no-reply@olmoa.com`) 등록 | 미설정 시 가입 인증·비밀번호 재설정 메일이 나가지 않음. 사업자번호 없이도 가능 |
+| 0-3 | 이메일 발송 연동 — 아래 "0-3 상세" 참조 | 미설정 시 가입 인증·비밀번호 재설정 메일이 나가지 않음. 사업자번호 없이도 가능 |
 | 0-4 | 관리자 TOTP 2FA 등록 후 워커 변수 `ADMIN_2FA_REQUIRED=true`, `ADMIN_MFA_APPROVAL_REQUIRED=true`, `RATE_LIMIT_REQUIRED=true` | 실결제 시작 전 관리자 계정 보호 |
+
+### 0-3 상세: 이메일 발송 (Resend)
+
+현재(2026-12-04 조회): `olmoa.com`에 SPF·DKIM·DMARC·MX 레코드가 **하나도 없음**. 이 상태로는 발송이 거부되고, 회신받을 메일함도 없음.
+코드 측 준비 완료: 발신 주소 `OLMOA <no-reply@olmoa.com>`는 워커 설정(`wrangler.jsonc`)에 이미 들어 있음. 남은 건 아래 사람 작업뿐.
+
+1. **Resend 가입** → Domains → Add Domain → `olmoa.com` (리전은 한국과 가까운 도쿄 권장).
+2. Resend가 보여 주는 DNS 레코드(보통 DKIM TXT `resend._domainkey`, 반송용 `send` 서브도메인의 MX·SPF TXT)를
+   **Cloudflare 대시보드 > olmoa.com > DNS**에 그대로 추가. 화면에 Cloudflare 자동 설정 버튼이 있으면 그걸 써도 됨.
+   레코드 값은 계정마다 다르므로 Resend 화면의 값을 복사할 것.
+3. **DMARC 추가** (Gmail·네이버 수신율): DNS에 TXT `_dmarc` = `v=DMARC1; p=none; rua=mailto:<받을 주소>` — 운영이 안정되면 `p=quarantine`으로 강화.
+4. Resend에서 도메인 상태가 **Verified**가 되면 API Keys → "Sending access" 키 생성.
+5. 키 등록 (둘 중 하나):
+   - 터미널: `cd apps/cloudflare-gateway && npx wrangler secret put RESEND_API_KEY`
+   - 대시보드: Workers > `olmoa-api` > Settings > Variables and Secrets > Secret 추가 `RESEND_API_KEY`
+   (시크릿 등록은 재배포 없이 바로 반영됨)
+6. **회신 메일함(선택, 권장)**: Cloudflare > olmoa.com > Email > Email Routing 켜고 `cs@olmoa.com` → 개인 메일로 전달 설정.
+   그다음 `wrangler.jsonc`의 `vars`에 `"EMAIL_REPLY_TO": "cs@olmoa.com"` 추가(코드 배포 필요 — 요청하면 처리).
+   메일함 없이 회신 주소만 넣으면 고객 회신이 반송되므로 순서 지킬 것.
+7. 검증:
+   - `https://api.olmoa.com/health` → `email_delivery: "RESEND"`
+   - 본인 계정으로 쇼핑몰 "비밀번호 찾기" → 메일 수신, 링크로 재설정 성공. **Gmail과 네이버 메일 둘 다** 받은편지함(스팸함 아님) 도착 확인
+   - 실패하면 Resend 대시보드 Logs에서 거부 사유 확인
+
+참고:
+- 무료 플랜은 하루·월 발송 한도가 있음(가입 시 요금표 확인). 같은 계정으로는 1분 1통, 1시간 3통까지만 발송되게 막아 두어 남의 주소로 반복 요청해 한도를 소진하는 공격은 차단됨.
+- 지금 메일로 나가는 것은 **비밀번호 재설정·가입 인증 2종뿐**. 주문 확인·발송 안내 메일은 없음(앱 푸시만 있음).
 
 ## 1. 사업자등록
 
@@ -59,6 +86,6 @@
 |---|---|
 | 토스 결제 승인·취소·환불·웹훅 검증, 테스트키/라이브키 구분 | 구현·테스트 완료 (키만 넣으면 동작, 실키 실거래는 미검증) |
 | 사업자 정보 입력·검증·활성화, 활성화 전 주문 차단 | 구현 완료 |
-| 이메일 발송(Resend) | 구현 완료, 키 미등록 |
+| 이메일 발송(Resend) | 구현 완료(텍스트 본문·수신자별 발송 제한·10초 타임아웃 포함), 발신 주소 설정됨. DNS 인증·API 키 미등록 |
 | 판매자 정산 **자동 이체/지급대행** | **미구현** — 법률 검토 결과와 PG 계약 방식에 따라 결정 |
 | 택배 실시간 추적 API, 공급사 발주 API | 미연동(외부 계약 필요). 택배사 조회 페이지 링크로 대체 |
