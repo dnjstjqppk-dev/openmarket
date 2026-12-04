@@ -94,3 +94,4 @@ openmarket/
 ├── docs/audit/                    # 전수감사 보고서 14종 (CSV 및 Markdown)
 └── package.json                   # 모노레포 워크스페이스
 ```
+luno봇 테스트
